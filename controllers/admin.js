@@ -8,7 +8,7 @@ import { Announcement } from "../models/announcement.js";
 import { ErrorHandler } from "../utils/utility.js";
 import { cookieOptions, emitEvent, SESSION_EXPIRES_IN } from "../utils/features.js";
 import { decryptPassword, encryptPassword } from "../utils/passwordVault.js";
-import { adminSecretKey } from "../app.js";
+import { adminSecretKey, userSocketIDs } from "../app.js";
 import {
   NEW_ANNOUNCEMENT,
   NEW_MESSAGE,
@@ -161,14 +161,71 @@ const getPublicAnnouncements = TryCatch(async (req, res) => {
   });
 });
 
+const markAnnouncementDelivered = async (announcementId, userIds = []) => {
+  const uniqueUserIds = [...new Set(userIds.map((userId) => userId.toString()))];
+  if (!uniqueUserIds.length) return;
+
+  const announcement = await Announcement.findById(announcementId).select(
+    "deliveredTo"
+  );
+  if (!announcement) return;
+
+  const existingDeliveredIds = new Set(
+    (announcement.deliveredTo || []).map((item) => item.user.toString())
+  );
+  const now = new Date();
+  const deliveryEntries = uniqueUserIds
+    .filter((userId) => !existingDeliveredIds.has(userId))
+    .map((userId) => ({ user: userId, at: now }));
+
+  if (!deliveryEntries.length) return;
+
+  announcement.deliveredTo.push(...deliveryEntries);
+  await announcement.save();
+};
+
 const getAnnouncementsByAdmin = TryCatch(async (req, res) => {
-  const announcements = await Announcement.find({})
+  const [announcements, users] = await Promise.all([
+    Announcement.find({})
     .sort({ pinned: -1, priority: -1, updatedAt: -1 })
-    .lean();
+      .populate("deliveredTo.user", "name username employeeId")
+      .populate("readBy.user", "name username employeeId")
+      .lean(),
+    User.find({ active: true }).select("name username employeeId").lean(),
+  ]);
+
+  const transformedAnnouncements = announcements.map((announcement) => {
+    const readUserIds = new Set(
+      (announcement.readBy || []).map((item) =>
+        (item.user?._id || item.user).toString()
+      )
+    );
+
+    return {
+      ...announcement,
+      deliveryStatus: {
+        deliveredCount: announcement.deliveredTo?.length || 0,
+        readCount: announcement.readBy?.length || 0,
+        unreadCount: users.filter((user) => !readUserIds.has(user._id.toString()))
+          .length,
+        deliveredTo: (announcement.deliveredTo || []).map((item) => ({
+          user: item.user,
+          deliveredAt: item.at,
+        })),
+        readBy: (announcement.readBy || []).map((item) => ({
+          user: item.user,
+          readAt: item.at,
+        })),
+        unreadUsers: users.filter(
+          (user) => !readUserIds.has(user._id.toString())
+        ),
+      },
+    };
+  });
 
   return res.status(200).json({
     success: true,
-    announcements,
+    announcements: transformedAnnouncements,
   });
 });
 
@@ -186,6 +243,7 @@ const createAnnouncementByAdmin = TryCatch(async (req, res) => {
 
   const settings = await getResolvedAdminSettings();
   if (announcement.visible && settings.modules.announcementsVisible === true) {
+    await markAnnouncementDelivered(announcement._id, Array.from(userSocketIDs.keys()));
     req.app.get("io").emit(NEW_ANNOUNCEMENT, announcement);
   }
 

@@ -1,5 +1,20 @@
 import mongoose, { Schema, model } from "mongoose";
 
+const announcementUserStatusSchema = new Schema(
+  {
+    user: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    at: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false }
+);
+
 const schema = new Schema(
   {
     title: {
@@ -29,6 +44,8 @@ const schema = new Schema(
       type: Number,
       default: 0,
     },
+    deliveredTo: [announcementUserStatusSchema],
+    readBy: [announcementUserStatusSchema],
   },
   {
     timestamps: true,

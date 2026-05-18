@@ -6,6 +6,7 @@ import { Chat } from "../models/chat.js";
 import { Request } from "../models/request.js";
 import { User } from "../models/user.js";
 import { PredefinedUserId } from "../models/predefinedUserId.js";
+import { Announcement } from "../models/announcement.js";
 import {
   cookieOptions,
   deletFilesFromCloudinary,
@@ -320,14 +321,114 @@ const getMyFriends = TryCatch(async (req, res) => {
   }
 });
 
+const buildAnnouncementForUser = (announcement, userId) => {
+  const normalizedUserId = userId.toString();
+  const deliveredEntry = (announcement.deliveredTo || []).find(
+    (item) => item.user?.toString() === normalizedUserId
+  );
+  const readEntry = (announcement.readBy || []).find(
+    (item) => item.user?.toString() === normalizedUserId
+  );
+
+  return {
+    _id: announcement._id,
+    title: announcement.title,
+    body: announcement.body,
+    category: announcement.category,
+    visible: announcement.visible,
+    pinned: announcement.pinned,
+    priority: announcement.priority,
+    createdAt: announcement.createdAt,
+    updatedAt: announcement.updatedAt,
+    delivered: Boolean(deliveredEntry),
+    deliveredAt: deliveredEntry?.at || null,
+    read: Boolean(readEntry),
+    readAt: readEntry?.at || null,
+  };
+};
+
+const getMyAnnouncements = TryCatch(async (req, res) => {
+  const announcements = await Announcement.find({ visible: true })
+    .sort({ pinned: -1, priority: -1, updatedAt: -1 })
+    .lean();
+
+  return res.status(200).json({
+    success: true,
+    announcements: announcements.map((announcement) =>
+      buildAnnouncementForUser(announcement, req.user)
+    ),
+  });
+});
+
+const getMyPendingAnnouncements = TryCatch(async (req, res) => {
+  const announcements = await Announcement.find({
+    visible: true,
+    "readBy.user": { $ne: req.user },
+  }).sort({ pinned: -1, priority: -1, updatedAt: -1 });
+
+  const now = new Date();
+  const deliveredAnnouncements = await Promise.all(
+    announcements.map(async (announcement) => {
+      const alreadyDelivered = (announcement.deliveredTo || []).some(
+        (item) => item.user?.toString() === req.user.toString()
+      );
+
+      if (!alreadyDelivered) {
+        announcement.deliveredTo.push({ user: req.user, at: now });
+        await announcement.save();
+      }
+
+      return buildAnnouncementForUser(announcement.toObject(), req.user);
+    })
+  );
+
+  return res.status(200).json({
+    success: true,
+    announcements: deliveredAnnouncements,
+  });
+});
+
+const markAnnouncementAsRead = TryCatch(async (req, res, next) => {
+  const announcement = await Announcement.findOne({
+    _id: req.params.id,
+    visible: true,
+  });
+
+  if (!announcement)
+    return next(new ErrorHandler("Announcement not found", 404));
+
+  const alreadyRead = (announcement.readBy || []).some(
+    (item) => item.user?.toString() === req.user.toString()
+  );
+
+  const alreadyDelivered = (announcement.deliveredTo || []).some(
+    (item) => item.user?.toString() === req.user.toString()
+  );
+
+  const now = new Date();
+  if (!alreadyDelivered) announcement.deliveredTo.push({ user: req.user, at: now });
+  if (!alreadyRead) announcement.readBy.push({ user: req.user, at: now });
+
+  if (!alreadyDelivered || !alreadyRead) await announcement.save();
+
+  return res.status(200).json({
+    success: true,
+    message: "Announcement marked as read",
+    announcement: buildAnnouncementForUser(announcement.toObject(), req.user),
+  });
+});
+
 export {
   acceptFriendRequest,
+  getMyAnnouncements,
   getMyFriends,
   getMyNotifications,
+  getMyPendingAnnouncements,
   getMyProfile,
   getUserProfile,
   login,
   logout,
+  markAnnouncementAsRead,
   newUser,
   searchUser,
   sendFriendRequest,

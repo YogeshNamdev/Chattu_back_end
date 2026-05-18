@@ -1,12 +1,15 @@
 import express from "express";
 import {
   acceptFriendRequest,
+  getMyAnnouncements,
   getMyFriends,
   getMyNotifications,
+  getMyPendingAnnouncements,
   getMyProfile,
   getUserProfile,
   login,
   logout,
+  markAnnouncementAsRead,
   newUser,
   searchUser,
   sendFriendRequest,
@@ -64,5 +67,9 @@ app.put(
 app.get("/notifications", getMyNotifications);
 
 app.get("/friends", getMyFriends);
+
+app.get("/announcements", getMyAnnouncements);
+app.get("/announcements/pending", getMyPendingAnnouncements);
+app.put("/announcements/:id/read", markAnnouncementAsRead);
 
 export default app;
