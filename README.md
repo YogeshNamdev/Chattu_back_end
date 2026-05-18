@@ -1,0 +1,9 @@
+MONGO_URI=mongodb+srv://username:password@cluster0.szbk2cm.mongodb.net/?appName=Cluster0
+JWT_SECRET=nfndsfdsfndf
+ADMIN_SECRET_KEY=adsasdsdfsdfsdfd
+NODE_ENV=DEVELOPMENT
+PORT=3001
+CLIENT_URL=http://localhost:5173/
+CLOUDINARY_CLOUD_NAME=jlksdnsdbngg
+CLOUDINARY_API_KEY=484448464541454
+CLOUDINARY_API_SECRET=GY*GBJFbwebewfnbewufe
