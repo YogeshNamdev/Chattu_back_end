@@ -1,6 +1,7 @@
 
 
 MONGO_URI=mongodb+srv://YogeshNamdev123:DdtgShimla@cluster0.szbk2cm.mongodb.net/?appName=Cluster0
+MONGO_DB_NAME=chattu_local
 
 JWT_SECRET=djgjkdshbgjkhfnjksdfhbnsjkdfsdhjfk
 

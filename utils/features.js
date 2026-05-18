@@ -70,10 +70,12 @@ const cookieOptions = {
   secure: true,
 };
 
-const connectDB = (uri) => {
+const connectDB = (uri, dbName) => {
   mongoose
-    .connect(uri, { dbName: "Chattu" })
-    .then((data) => console.log(`Connected to DB: ${data.connection.host}`))
+    .connect(uri, { dbName })
+    .then((data) =>
+      console.log(`Connected to DB: ${data.connection.host}/${dbName}`)
+    )
     .catch((err) => {
       throw err;
     });

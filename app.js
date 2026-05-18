@@ -32,12 +32,17 @@ dotenv.config({
 
 const mongoURI = process.env.MONGO_URI;
 const port = process.env.PORT || 3001;
-const envMode = process.env.NODE_ENV.trim() || "PRODUCTION";
+const envMode = process.env.NODE_ENV?.trim() || "PRODUCTION";
+const isLocalEnv = ["DEVELOPMENT", "LOCAL", "TEST"].includes(
+  envMode.toUpperCase()
+);
+const mongoDBName =
+  process.env.MONGO_DB_NAME?.trim() || (isLocalEnv ? "chattu_local" : "chattu");
 const adminSecretKey = process.env.ADMIN_SECRET_KEY || "adsasdsdfsdfsdfd";
 const userSocketIDs = new Map();
 const onlineUsers = new Set();
 
-connectDB(mongoURI);
+connectDB(mongoURI, mongoDBName);
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
