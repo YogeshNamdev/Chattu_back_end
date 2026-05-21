@@ -359,7 +359,7 @@ const editMessage = TryCatch(async (req, res, next) => {
       name: mentionedUser.name,
     }));
 
-  message.content = content.trim();
+  message.content = content;
   message.mentions = mentionSnapshots;
   message.edited = true;
   message.editedAt = new Date();
